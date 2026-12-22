@@ -61,11 +61,12 @@ internal static class Wheel
         while (true)
         {
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            try { Frame(); Pointing.Frame(); Auto.Pump(); Comm.Pump(); Show.Pump(); }
+            try { Frame(); Pointing.Frame(); ChatBox.Frame(); Auto.Pump(); Comm.Pump(); Show.Pump(); }
             catch (Exception ex)
             {
                 if (!warned) Main.Logger.Warn($"Comm Wheel input failed: {ex.Message}");
                 warned = true;
+                try { ChatBox.Close(auto: true); } catch { Chat.Closed(auto: true, ChatBox.Clock); }
                 Close();
             }
         }
@@ -76,7 +77,7 @@ internal static class Wheel
     {
         var key = ModMenuPage.WheelKey;
         bool keyDown = key != Key.None && Input.IsKeyPressed(key) && !Typing();
-        bool padDown = Input.IsJoyButtonPressed(0, JoyButton.RightStick);
+        bool padDown = Input.IsJoyButtonPressed(0, JoyButton.RightStick) && !Typing();
 
         if (!IsOpen)
         {
@@ -104,7 +105,7 @@ internal static class Wheel
                 var stick = new Vector2(Input.GetJoyAxis(0, JoyAxis.RightX) + Input.GetJoyAxis(0, JoyAxis.LeftX),
                                         Input.GetJoyAxis(0, JoyAxis.RightY) + Input.GetJoyAxis(0, JoyAxis.LeftY));
                 if (_mode == Mode.Click && stick.Length() > 0.5f) { _mouseMoved = false; _openedMouse = mouse; Select(SlotAt(stick)); }
-                if (_mode == Mode.Click && _selected >= 0 && Input.IsActionJustPressed("ui_accept")) Release();
+                if (_mode == Mode.Click && _selected >= 0 && (Input.IsActionJustPressed("ui_accept") || Input.IsActionJustPressed("ui_select"))) Release();
                 if (_mode == Mode.Hold && !keyDown) Release();
             }
         }
@@ -127,7 +128,10 @@ internal static class Wheel
         return -1;
     }
 
-    private static bool Typing() =>
+    /// <summary>The chat just closed: a key or stick still held isn't a new press, so it doesn't open the wheel.</summary>
+    internal static void HeldAtClose() { _keyWasDown = true; _padWasDown = true; }
+
+    internal static bool Typing() =>
         (Engine.GetMainLoop() as SceneTree)?.Root.GuiGetFocusOwner() is LineEdit or TextEdit;
 
     private static Vector2 Mouse() => (Engine.GetMainLoop() as SceneTree)?.Root.GetMousePosition() ?? Vector2.Zero;
@@ -155,6 +159,7 @@ internal static class Wheel
     internal static void Open(Mode mode, Vector2 at)
     {
         if (!CommButton.Usable || NRun.Instance is null) return;
+        ChatBox.Close(auto: false);
         if (!Ensure()) return;
         _mode = mode;
         FightWheel = CommButton.InFight;

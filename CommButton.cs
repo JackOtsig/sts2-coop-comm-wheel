@@ -48,11 +48,8 @@ internal static class CommButton
     ];
 
     private static CanvasLayer? _layer;
-    private static Control? _button, _visuals;
-    private static ShaderMaterial? _hsv;
-    private static Tween? _style, _move;
-    private static bool _hover, _down;
-    private static Key _tipKey = Key.None;
+    private static GameButton? _ping, _chat;
+    private static Key _tipKey = Key.None, _chatTipKey = Key.None;
     private static int _generation;
 
     internal static void Start()
@@ -110,9 +107,16 @@ internal static class CommButton
         if (ModMenuPage.WheelKey != _tipKey)
         {
             _tipKey = ModMenuPage.WheelKey;
-            _button!.TooltipText = _tipKey == Key.None ? L.T("Open the Comm Wheel.")
+            _ping!.Root.TooltipText = _tipKey == Key.None ? L.T("Open the Comm Wheel.")
                 : L.F("Open the Comm Wheel. Hold {0} to open it anywhere.", OS.GetKeycodeString(_tipKey));
         }
+        if (ModMenuPage.ChatKey != _chatTipKey)
+        {
+            _chatTipKey = ModMenuPage.ChatKey;
+            _chat!.Root.TooltipText = _chatTipKey == Key.None ? L.T("Type a message to the others.")
+                : L.F("Type a message to the others. Or press {0}.", OS.GetKeycodeString(_chatTipKey));
+        }
+        _chat!.Root.Visible = ModMenuPage.ChatOn;
         Place(appearing);
     }
 
@@ -121,54 +125,19 @@ internal static class CommButton
         var run = NRun.Instance;
         if (run is null) return false;
         if (_layer is not null && GodotObject.IsInstanceValid(_layer) && _layer.GetParent() == run &&
-            _button is not null && GodotObject.IsInstanceValid(_button))
+            _ping is not null && GodotObject.IsInstanceValid(_ping.Root) && _chat is not null && GodotObject.IsInstanceValid(_chat.Root))
             return true;
 
         _layer = new CanvasLayer { Layer = 60, Name = LayerName, Visible = false };
-        _button = new Control { Name = "CommWheelPing", Size = Size, CustomMinimumSize = Size, MouseFilter = Control.MouseFilterEnum.Stop,
-                                FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-                                Theme = Ui.Theme };
-        _tipKey = Key.None - 1;
-        _visuals = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = Size };
-        _hsv = new ShaderMaterial();
-        if (ResourceLoader.Exists("res://shaders/hsv.gdshader"))
-        {
-            _hsv.Shader = GD.Load<Shader>("res://shaders/hsv.gdshader");
-            _hsv.SetShaderParameter("h", 1f); _hsv.SetShaderParameter("s", 1f); _hsv.SetShaderParameter("v", 1f);
-        }
-        var image = new TextureRect
-        {
-            Texture = GD.Load<Texture2D>("res://images/packed/common_ui/event_button.png"), Material = _hsv,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            Size = Size, MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        var label = new Label
-        {
-            Text = PingWord(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Size = Size, MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        if (Ui.Bold is { } bold) label.AddThemeFontOverride("font", bold);
-        L.Font(label);
-        label.AddThemeFontSizeOverride("font_size", 24);
-        label.AddThemeColorOverride("font_color", Ui.Cream);
-        label.AddThemeColorOverride("font_outline_color", Outline);
-        label.AddThemeConstantOverride("outline_size", 12);
-        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.19f));
-        label.AddThemeConstantOverride("shadow_offset_x", 3);
-        label.AddThemeConstantOverride("shadow_offset_y", 2);
-        _visuals.AddChild(image);
-        _visuals.AddChild(label);
-        _button.AddChild(_visuals);
-
-        _button.MouseEntered += () => { _hover = true; Restyle(); };
-        _button.MouseExited += () => { _hover = false; _down = false; Restyle(); };
-        _button.FocusEntered += () => { _hover = true; Restyle(); };
-        _button.FocusExited += () => { _hover = false; Restyle(); };
-        _button.GuiInput += OnInput;
-
-        _layer.AddChild(_button);
+        _tipKey = _chatTipKey = Key.None - 1;
+        _ping = new GameButton("CommWheelPing", PingWord(), () => Wheel.Open(Wheel.Mode.Click, Wheel.Middle()));
+        // A press that closed the open panel (a click outside it) doesn't reopen it on release.
+        _chat = new GameButton("CommWheelChat", L.T("Chat"), () => { if (ChatBox.ClosedAt < _chat!.DownAt) ChatBox.Open(); });
+        _layer.AddChild(_ping.Root);
+        _layer.AddChild(_chat.Root);
         run.AddChild(_layer);
-        Restyle();
+        _ping.Root.FocusNeighborRight = _chat.Root.GetPath();
+        _chat.Root.FocusNeighborLeft = _ping.Root.GetPath();
         return true;
     }
 
@@ -178,48 +147,117 @@ internal static class CommButton
         catch { return L.T("Ping"); }
     }
 
-    private static void OnInput(InputEvent e)
+    /// <summary>One button with the look of the game's Ping button: art through the hsv shader, a word on it.</summary>
+    private sealed class GameButton
     {
-        bool pressed = e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } || e.IsActionPressed("ui_accept");
-        bool released = e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } || e.IsActionReleased("ui_accept");
-        if (pressed) { _down = true; Restyle(); _button!.AcceptEvent(); }
-        else if (released && _down)
-        {
-            _down = false; Restyle(); _button!.AcceptEvent();
-            Wheel.Open(Wheel.Mode.Click, Wheel.Middle());
-        }
-    }
+        internal readonly Control Root;
+        private readonly Control _visuals;
+        private readonly ShaderMaterial _hsv = new();
+        private readonly Action _pressed;
+        private Tween? _style;
+        private bool _hover, _down;
+        internal double DownAt { get; private set; }
 
-    // As NPingButton: hover brightens and lifts at once; leaving and pressing ease over 0.5 s.
-    private static void Restyle()
-    {
-        if (_visuals is null || _hsv is null) return;
-        _style?.Kill();
-        if (_hover && !_down)
+        internal GameButton(string name, string word, Action pressed)
         {
-            _visuals.Position = new Vector2(0, -2);
-            _hsv.SetShaderParameter("v", 1.5f);
-            return;
+            _pressed = pressed;
+            Root = new Control { Name = name, Size = Size, CustomMinimumSize = Size, MouseFilter = Control.MouseFilterEnum.Stop,
+                                 FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+                                 Theme = Ui.Theme };
+            _visuals = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = Size };
+            if (ResourceLoader.Exists("res://shaders/hsv.gdshader"))
+            {
+                _hsv.Shader = GD.Load<Shader>("res://shaders/hsv.gdshader");
+                _hsv.SetShaderParameter("h", 1f); _hsv.SetShaderParameter("s", 1f); _hsv.SetShaderParameter("v", 1f);
+            }
+            var image = new TextureRect
+            {
+                Texture = GD.Load<Texture2D>("res://images/packed/common_ui/event_button.png"), Material = _hsv,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                Size = Size, MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            var label = new Label
+            {
+                Text = word, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Size = Size, MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            if (Ui.Bold is { } bold) label.AddThemeFontOverride("font", bold);
+            L.Font(label);
+            label.AddThemeFontSizeOverride("font_size", 24);
+            label.AddThemeColorOverride("font_color", Ui.Cream);
+            label.AddThemeColorOverride("font_outline_color", Outline);
+            label.AddThemeConstantOverride("outline_size", 12);
+            label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.19f));
+            label.AddThemeConstantOverride("shadow_offset_x", 3);
+            label.AddThemeConstantOverride("shadow_offset_y", 2);
+            _visuals.AddChild(image);
+            _visuals.AddChild(label);
+            Root.AddChild(_visuals);
+
+            Root.MouseEntered += () => { _hover = true; Restyle(); };
+            Root.MouseExited += () => { _hover = false; _down = false; Restyle(); };
+            Root.FocusEntered += () => { _hover = true; Restyle(); };
+            Root.FocusExited += () => { _hover = false; Restyle(); };
+            Root.GuiInput += OnInput;
+            Restyle();
         }
-        _style = _visuals.CreateTween().SetParallel();
-        _style.TweenProperty(_visuals, "position", _down ? new Vector2(0, 4) : Vector2.Zero, 0.5)
-              .SetEase(Tween.EaseType.Out).SetTrans(_down ? Tween.TransitionType.Cubic : Tween.TransitionType.Expo);
-        _style.TweenMethod(Callable.From<float>(v => _hsv.SetShaderParameter("v", v)), (float)_hsv.GetShaderParameter("v"), 1f, 0.5)
-              .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
+
+        // ui_select is the game's controller confirm (ui_accept has no buttons in its input map).
+        private void OnInput(InputEvent e)
+        {
+            bool pressed = e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } || e.IsActionPressed("ui_accept") || e.IsActionPressed("ui_select");
+            bool released = e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } || e.IsActionReleased("ui_accept") || e.IsActionReleased("ui_select");
+            if (pressed) { _down = true; DownAt = ChatBox.Clock; Restyle(); Root.AcceptEvent(); }
+            else if (released && _down)
+            {
+                _down = false; Restyle(); Root.AcceptEvent();
+                _pressed();
+            }
+        }
+
+        // As NPingButton: hover brightens and lifts at once; leaving and pressing ease over 0.5 s.
+        private void Restyle()
+        {
+            _style?.Kill();
+            if (_hover && !_down)
+            {
+                _visuals.Position = new Vector2(0, -2);
+                _hsv.SetShaderParameter("v", 1.5f);
+                return;
+            }
+            _style = _visuals.CreateTween().SetParallel();
+            _style.TweenProperty(_visuals, "position", _down ? new Vector2(0, 4) : Vector2.Zero, 0.5)
+                  .SetEase(Tween.EaseType.Out).SetTrans(_down ? Tween.TransitionType.Cubic : Tween.TransitionType.Expo);
+            _style.TweenMethod(Callable.From<float>(v => _hsv.SetShaderParameter("v", v)), (float)_hsv.GetShaderParameter("v"), 1f, 0.5)
+                  .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
+        }
     }
 
     private static void Place(bool appearing)
     {
-        var screen = _button!.GetViewportRect().Size;
+        var button = _ping!.Root;
+        var screen = button.GetViewportRect().Size;
         var s = screen / new Vector2(1920f, 1080f);
         float scale = ButtonScale * Math.Min(s.X, s.Y);
-        _button.Scale = new Vector2(scale, scale);
-        var at = FightInFront ? FightAt * s : UnderPlayerList(scale);
-        if (appearing || _button.Position.DistanceTo(at) <= 2f) { _move?.Kill(); _move = null; _button.Position = at; return; }
-        if (_move is not null || _button.GetGlobalRect().HasPoint(_button.GetGlobalMousePosition())) return;
-        _move = _button.CreateTween();
-        _move.TweenProperty(_button, "position", at, 0.3).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
-        _move.TweenCallback(Callable.From(() => _move = null));
+        var list = UnderPlayerList(scale);
+        bool fight = FightInFront;
+        // In a fight the Ping button sits by End Turn and Chat takes its usual place under the list; elsewhere they share that row.
+        Move(_ping, fight ? FightAt * s : list, scale, appearing, ref _movePing);
+        Move(_chat!, fight ? list : list + new Vector2((Size.X + ChatGap) * scale, 0), scale, appearing, ref _moveChat);
+    }
+
+    private static Tween? _movePing, _moveChat;
+    private const float ChatGap = 14f;
+
+    // Glides there, never while the pointer is on it.
+    private static void Move(GameButton b, Vector2 at, float scale, bool appearing, ref Tween? move)
+    {
+        var button = b.Root;
+        button.Scale = new Vector2(scale, scale);
+        if (appearing || button.Position.DistanceTo(at) <= 2f) { move?.Kill(); move = null; button.Position = at; return; }
+        if (move is not null && move.IsValid() && move.IsRunning() || button.GetGlobalRect().HasPoint(button.GetGlobalMousePosition())) return;
+        move = button.CreateTween();
+        move.TweenProperty(button, "position", at, 0.3).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
     }
 
     // Under the last visible portrait in the player list, whatever the number of players.
@@ -233,7 +271,20 @@ internal static class CommButton
         return new Vector2(Math.Max(left, 8f), bottom + ListGap * scale / ButtonScale);
     }
 
-    internal static Rect2? Rect => _layer is { Visible: true } && _button is not null && GodotObject.IsInstanceValid(_button) ? _button.GetGlobalRect() : null;
+    internal static Rect2? Rect => _layer is { Visible: true } && _ping is not null && GodotObject.IsInstanceValid(_ping.Root) ? _ping.Root.GetGlobalRect() : null;
+    internal static Rect2? ChatRect => _layer is { Visible: true } && _chat is not null && GodotObject.IsInstanceValid(_chat.Root) && _chat.Root.Visible ? _chat.Root.GetGlobalRect() : null;
+
+    /// <summary>Off the fight: the bottom of the Ping and Chat row on screen, where the chat panel starts.</summary>
+    internal static float? RowBottom
+    {
+        get
+        {
+            if (FightInFront || _ping is null || !GodotObject.IsInstanceValid(_ping.Root)) return null;
+            var v = _ping.Root.GetViewportRect().Size;
+            float scale = ButtonScale * Math.Min(v.X / 1920f, v.Y / 1080f);
+            return UnderPlayerList(scale).Y + Size.Y * scale;
+        }
+    }
 }
 
 /// <summary>The game's own Ping button stays hidden while the Comm Wheel is on: ours is in its place.</summary>

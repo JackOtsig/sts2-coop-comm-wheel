@@ -33,6 +33,28 @@ internal static class ModMenuPage
     [Range(2, 8)]
     public static int MessageSeconds { get; set; } = 4;
 
+    // ------------------------------------------------------------------ chat
+
+    [Category("Chat")]
+    [DisplayName("Text chat on")]
+    [Description("Off: no Chat button and the key does nothing. What the others type still shows unless you turn that off below.")]
+    public static bool ChatOn { get; set; } = true;
+
+    [Category("Chat")]
+    [DisplayName("Open chat")]
+    [Description("Press to type a message. Enter sends it, Esc closes.")]
+    public static Key ChatKey { get; set; } = Key.T;
+
+    [Category("Chat")]
+    [DisplayName("Show what the others type")]
+    [Description("Off: what the others type doesn't show. Their wheel messages still do.")]
+    public static bool ShowOthersTyped { get; set; } = true;
+
+    [Category("Chat")]
+    [DisplayName("Messages kept in the list")]
+    [Range(10, 50), Setting(Step = 10)]
+    public static int ChatKept { get; set; } = 30;
+
     // ------------------------------------------------------------------ fight wheel
 
     [SettingsIn, Category("Fight Wheel: Up")] public static FightSlotPage FightUp => FightPages[0];
@@ -64,7 +86,7 @@ internal static class ModMenuPage
 
     [Category("Debuffs on Enemies")]
     [DisplayName("Show the others' auto messages")]
-    [Description("Off: you only see what your partners send from their wheel.")]
+    [Description("Off: the others' auto messages don't show. What they send from the wheel or type still does.")]
     public static bool ShowOthersAuto { get; set; } = true;
 
     [SettingsIn, Category("Debuffs on Enemies: Vulnerable")] public static AutoRule Vulnerable => Auto.Rules["VulnerablePower"];

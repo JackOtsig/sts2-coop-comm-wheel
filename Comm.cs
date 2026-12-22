@@ -40,6 +40,7 @@ internal static class Comm
     private static readonly HashSet<ulong> _greeted = new();
     private static readonly Dictionary<ulong, Queue<double>> _heard = new();
     private static readonly Dictionary<ulong, Queue<double>> _heardAnswers = new();
+    private static readonly Dictionary<ulong, Queue<double>> _heardTyped = new();
     private static readonly HashSet<ulong> _modded = new();
     private static readonly Queue<CommSayMessage> _later = new();
     private static double _attachedAt;
@@ -100,7 +101,9 @@ internal static class Comm
         _nextHello = 0;
         _heard.Clear();
         _heardAnswers.Clear();
+        _heardTyped.Clear();
         _modded.Clear();
+        Chat.Reset();
         _later.Clear();
         _attachedAt = Now;
         _greeted.Clear();
@@ -110,8 +113,9 @@ internal static class Comm
 
     // ------------------------------------------------------------------ sending
 
-    /// <summary>Says something to everyone with the mod and shows it here. False if it came too soon after the last one.</summary>
-    internal static bool Say(string text, byte icon = 0, uint pointedCreature = 0, bool auto = false, bool hurry = false)
+    /// <summary>Says something to everyone with the mod and shows it here. False if it came too soon after the last one.
+    /// Typed text goes through <see cref="Chat.Send"/>, which keeps its own pace first.</summary>
+    internal static bool Say(string text, byte icon = 0, uint pointedCreature = 0, bool auto = false, bool hurry = false, bool typed = false)
     {
         text = Clean.Text(text);
         if (text.Length == 0) return true;            // nothing to say: done, and no turn used
@@ -119,7 +123,7 @@ internal static class Comm
         var message = new CommSayMessage
         {
             from = Me, target = 0, text = text, icon = icon, auto = auto, hurry = hurry,
-            pointedCreature = pointedCreature, pointedX = -1, pointedY = -1,
+            pointedCreature = pointedCreature, pointedX = typed ? CommSayMessage.TypedMark : -1, pointedY = -1,
         };
         Send(message, 0);
         Show.Say(Me, message);
@@ -233,6 +237,8 @@ internal static class Comm
             CommHelloMessage => false,
             CommAnswerMessage when target == 0 => false,
             CommAnswerMessage => Allowed(_heardAnswers, from),       // answers have their own budget: one per ask
+            CommSayMessage { Typed: true } => Full(_heardTyped, from, Chat.TypedBurst, Chat.TypedWindow) is { } typed
+                                              && Allowed(_heard, from) && Use(typed),
             _ => Allowed(_heard, from),
         };
         if (ok) _modded.Add(from);
@@ -240,14 +246,18 @@ internal static class Comm
     }
 
     /// <summary>At most <see cref="BurstLimit"/> in any <see cref="BurstWindow"/> seconds from one player.</summary>
-    private static bool Allowed(Dictionary<ulong, Queue<double>> heard, ulong from)
+    private static bool Allowed(Dictionary<ulong, Queue<double>> heard, ulong from) =>
+        Full(heard, from, BurstLimit, BurstWindow) is { } times && Use(times);
+
+    /// <summary>The player's recent times if one more fits in <paramref name="window"/> seconds, else null (nothing used).</summary>
+    private static Queue<double>? Full(Dictionary<ulong, Queue<double>> heard, ulong from, int limit, double window)
     {
         if (!heard.TryGetValue(from, out var times)) heard[from] = times = new Queue<double>();
-        while (times.Count > 0 && Now - times.Peek() >= BurstWindow) times.Dequeue();
-        if (times.Count >= BurstLimit) return false;
-        times.Enqueue(Now);
-        return true;
+        while (times.Count > 0 && Now - times.Peek() >= window) times.Dequeue();
+        return times.Count >= limit ? null : times;
     }
+
+    private static bool Use(Queue<double> times) { times.Enqueue(Now); return true; }
 
     internal static string NameOf(ulong netId)
     {

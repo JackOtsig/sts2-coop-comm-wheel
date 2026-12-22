@@ -55,6 +55,7 @@ internal static class Pointing
 
     internal static void Start(Slot slot, bool controller)
     {
+        ChatBox.Close(auto: false);
         if (CommButton.InFight && NCombatRoom.Instance is { } room && ActiveScreenContext.Instance.GetCurrentScreen() == room)
             _ = AimInFight(slot, controller);
         else if (controller)

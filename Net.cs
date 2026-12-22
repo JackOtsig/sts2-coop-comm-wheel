@@ -142,6 +142,14 @@ public struct CommSayMessage : IPacketSerializable
     public float pointedX;        // a point outside a fight, as a fraction of the screen; < 0 = none
     public float pointedY;
 
+    /// <summary>
+    /// A typed chat message: pointedX, which no version reads, carries the mark, so the bytes keep 0.1.0's shape and
+    /// a 0.1.0 game relays and shows it as an ordinary message. The sender sets it; it only picks the typed limit, the
+    /// "show what the others type" setting and the log rule, so leaving it off gains nothing a wheel message wouldn't have.
+    /// </summary>
+    internal const float TypedMark = -2f;
+    internal readonly bool Typed => pointedX == TypedMark;
+
     public void Serialize(PacketWriter writer)
     {
         writer.WriteULong(from);

@@ -57,6 +57,9 @@ internal static class Clean
         return Cut(sb.ToString(), MaxLength);
     }
 
+    /// <summary>Letters as a player counts them: an emoji or a letter with its accents is one.</summary>
+    internal static int Letters(string text) => new StringInfo(text).LengthInTextElements;
+
     /// <summary>The first <paramref name="letters"/> letters, never splitting an emoji or an accent.</summary>
     internal static string Cut(string text, int letters)
     {

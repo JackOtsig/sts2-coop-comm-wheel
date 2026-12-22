@@ -32,17 +32,27 @@ internal static class Show
     private static bool _toldAlone;
     private static object? _toldFor;
 
-    /// <summary>Every message is also logged, so a shared co-op log shows what was said and when.</summary>
+    /// <summary>
+    /// Every message is also logged, so a shared co-op log shows what was said and when. Typed text is not: logs
+    /// travel with Log Share and the game's feedback reports, so only its length is.
+    /// </summary>
     internal static void Say(ulong from, CommSayMessage say)
     {
-        string extra = (say.icon, say.pointedCreature) switch
+        string name = Comm.NameOf(from);
+        if (say.Typed)
+            Main.Logger.Info($"{name} typed a message ({Clean.Letters(say.text)} letters)");
+        else
         {
-            (0, 0) => "",
-            _ => $" (icon {say.icon}, creature {say.pointedCreature})",
-        } + (say.auto ? " (auto)" : "");
-        Main.Logger.Info($"{Comm.NameOf(from)} said: {say.text}{extra}");
+            string extra = (say.icon, say.pointedCreature) switch
+            {
+                (0, 0) => "",
+                _ => $" (icon {say.icon}, creature {say.pointedCreature})",
+            } + (say.auto ? " (auto)" : "");
+            Main.Logger.Info($"{name} said: {say.text}{extra}");
+        }
+        if (from != Comm.Me && (say.auto ? !ModMenuPage.ShowOthersAuto : say.Typed && !ModMenuPage.ShowOthersTyped)) return;
+        Chat.Add(from, name, say.text, say.Typed, say.auto);
         if (TestMode.IsOn) return;
-        if (say.auto && from != Comm.Me && !ModMenuPage.ShowOthersAuto) return;
         if (say.hurry) HurryPatch.WordsArrived(from);
         try { Bubble(from, say); }
         catch (Exception ex) { Main.Logger.Warn($"Couldn't show a Comm Wheel message: {ex.Message}"); }
@@ -55,20 +65,23 @@ internal static class Show
         if (player is null || NRun.Instance is null) return;
 
         string text = Clean.ForBbcode(say.text);
-        double seconds = ModMenuPage.MessageSeconds;
+        // Long typed lines get time to be read: a second per 25 letters past 25, at most 3 more.
+        double seconds = ModMenuPage.MessageSeconds + Math.Clamp((Clean.Letters(say.text) - 25) / 25.0, 0, 3);
 
         if (_bubbles.TryGetValue(from, out var old) && GodotObject.IsInstanceValid(old)) old.QueueFree();
         Control? shown = null;
         var combat = NCombatRoom.Instance;
         if (combat is not null && CommButton.FightInFront)
         {
+            // About three lines at most, so a bubble stays under the chat panel and inside the game's bubble art; the list has it whole.
+            text = Clean.ForBbcode(Fit(say.text, Ui.Regular, 22, BubbleMax));
             if (Icons.Path(say.icon) is { } icon) text = $"[img=40x40]{icon}[/img] {text}";
             shown = NSpeechBubbleVfx.Create(text, player.Creature, seconds, player.Character.SpeechBubbleColor);
             if (shown is not null) combat.CombatVfxContainer.AddChild(shown);
         }
         else if (Row(player) is { } row)
         {
-            shown = Plate(player, text, say.icon, row, seconds);
+            shown = Plate(player, say.text, say.icon, row, seconds);
         }
         if (shown is not null) _bubbles[from] = shown;
         if (say.pointedCreature != 0) Marker(player, say.pointedCreature, seconds);
@@ -80,9 +93,17 @@ internal static class Show
     /// </summary>
     private static readonly List<(Control Marker, NCreature Enemy)> _markers = new();
 
-    /// <summary>Each frame: a marker goes as soon as its enemy dies or the fight is no longer on screen.</summary>
+    /// <summary>Each frame: a marker goes as soon as its enemy dies or the fight is no longer on screen; a plate under the
+    /// pointer turns see-through, so it never hides a map point.</summary>
     internal static void Pump()
     {
+        foreach (var shown in _bubbles.Values)
+            if (shown is PanelContainer plate && GodotObject.IsInstanceValid(plate) && plate.GetChildCount() > 0)
+            {
+                float a = plate.GetGlobalRect().HasPoint(plate.GetGlobalMousePosition()) ? 0.2f : 1f;
+                plate.SelfModulate = new Color(1, 1, 1, a);
+                if (plate.GetChild(0) is CanvasItem inside) inside.Modulate = new Color(1, 1, 1, a);
+            }
         for (int i = _markers.Count - 1; i >= 0; i--)
         {
             var (m, enemy) = _markers[i];
@@ -133,13 +154,14 @@ internal static class Show
         return entry?.GetGlobalRect();
     }
 
-    private static readonly Color PlateBack = new(0.05f, 0.07f, 0.11f, 0.92f), Outline = new(0.0756f, 0.12084f, 0.18f);
+    internal static readonly Color PlateBack = new(0.05f, 0.07f, 0.11f, 0.92f), Outline = new(0.0756f, 0.12084f, 0.18f);
 
     /// <summary>
     /// A one-line plate, 48 px tall, starting just right of the row: the sender's map marker pointing left at their
-    /// portrait, the slot's icon, then the words (Kreon 22, cream). It slides in from the left and fades out.
+    /// portrait, the slot's icon, then the words (Kreon 22, cream). It slides in from the left and fades out. At most
+    /// 640 px wide: longer words end in "…" (the chat's list has them whole).
     /// </summary>
-    private static Control Plate(Player player, string bbcode, byte icon, Rect2 row, double seconds)
+    private static Control Plate(Player player, string text, byte icon, Rect2 row, double seconds)
     {
         const float Height = 48f;
         var box = new StyleBoxFlat { BgColor = PlateBack, BorderColor = new Color(Ui.Gold, 0.75f), AntiAliasing = true };
@@ -172,7 +194,7 @@ internal static class Show
             });
         var words = new RichTextLabel
         {
-            BbcodeEnabled = true, Text = bbcode, FitContent = true, AutowrapMode = TextServer.AutowrapMode.Off, ScrollActive = false,
+            BbcodeEnabled = true, FitContent = true, AutowrapMode = TextServer.AutowrapMode.Off, ScrollActive = false,
             MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
         if (Ui.Regular is { } regular) words.AddThemeFontOverride("normal_font", regular);
@@ -181,6 +203,10 @@ internal static class Show
         words.AddThemeColorOverride("font_outline_color", Outline);
         words.AddThemeConstantOverride("outline_size", 6);
         L.Font(words);
+        string fitted = Fit(text, words.GetThemeFont("normal_font"), 22, WordsMax);
+        words.Text = Clean.ForBbcode(fitted);
+        // Room for the outline past the last glyph, so a closing "…" isn't clipped.
+        if (words.GetThemeFont("normal_font") is { } font) words.CustomMinimumSize = new Vector2(font.GetStringSize(fitted, HorizontalAlignment.Left, -1, 22).X + 10, 0);
         line.AddChild(words);
         plate.AddChild(line);
 
@@ -196,6 +222,24 @@ internal static class Show
         tw.TweenProperty(plate, "modulate:a", 0f, 0.3);
         tw.TweenCallback(Callable.From(plate.QueueFree));
         return plate;
+    }
+
+    /// <summary>The plate's 640 px less its margins, marker and icon.</summary>
+    private const float WordsMax = 540f;
+    /// <summary>About three lines of the game's speech bubble.</summary>
+    private const float BubbleMax = 720f;
+
+    /// <summary>The text, cut with "…" so it is no wider than <paramref name="max"/> in this font.</summary>
+    internal static string Fit(string text, Font? font, int size, float max)
+    {
+        if (font is null || font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X <= max) return text;
+        int lo = 0, hi = Clean.Letters(text);
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (font.GetStringSize(Clean.Cut(text, mid) + "…", HorizontalAlignment.Left, -1, size).X <= max) lo = mid; else hi = mid - 1;
+        }
+        return Clean.Cut(text, lo) + "…";
     }
 
     // Above the map and the run's screens, under the wheel. Parented to NRun, so it goes with the run.

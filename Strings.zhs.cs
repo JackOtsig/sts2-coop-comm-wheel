@@ -18,6 +18,15 @@ internal static partial class L
         ["Click what you mean. Right-click or Esc to cancel."] = "点击你要指的东西。右键或按 Esc 取消。",
         ["Nobody else here has Co-op Comm Wheel, so only you see these messages."] = "这里没有其他人装了联机交流轮盘，所以只有你能看到这些消息。",
 
+        // the chat
+        ["Type a message to the others."] = "给其他人发一条消息。",
+        ["Type a message to the others. Or press {0}."] = "给其他人发一条消息。也可以按 {0}。",
+        ["Type here. Enter sends."] = "输入消息，按回车发送。",
+        ["Slow down a moment"] = "发得太快了，稍等一下",
+        ["You"] = "你",
+        [": "] = "：",
+        ["No messages yet."] = "还没有消息。",
+
         // default fight wheel
         ["Focus {target}!"] = "集火{target}！",
         ["I need block!"] = "我需要格挡！",
@@ -94,7 +103,7 @@ internal static partial class L
         ["{0} HP + {1} block"] = "{0}生命+{1}格挡",
         ["{0} HP, {1} block"] = "{0}生命，{1}格挡",
         ["Show the others' auto messages"] = "显示其他人的自动消息",
-        ["Off: you only see what your partners send from their wheel."] = "关闭后，你只会看到队友从轮盘发送的消息。",
+        ["Off: the others' auto messages don't show. What they send from the wheel or type still does."] = "关闭后不显示队友的自动消息，他们从轮盘发送的消息和打的字照常显示。",
         ["about {0}"] = "约{0}",
         ["nothing on it"] = "没有任何效果",
 
@@ -161,6 +170,14 @@ internal static partial class L
         ["Hold to open the wheel"] = "按住以打开轮盘",
         ["Let go over a message to send it. On a controller, hold the right stick in."] = "在消息上松开即可发送。使用手柄时按住右摇杆。",
         ["Seconds a message stays on screen"] = "消息在屏幕上停留的秒数",
+        ["Chat"] = "聊天",
+        ["Text chat on"] = "启用文字聊天",
+        ["Off: no Chat button and the key does nothing. What the others type still shows unless you turn that off below."] = "关闭后没有聊天按钮，按键也不起作用。其他人打的字仍会显示，除非你在下面关掉。",
+        ["Open chat"] = "打开聊天",
+        ["Press to type a message. Enter sends it, Esc closes."] = "按这个键打字，按回车发送，按 Esc 关闭。",
+        ["Show what the others type"] = "显示其他人打的字",
+        ["Off: what the others type doesn't show. Their wheel messages still do."] = "关闭后不显示其他人打的字，轮盘消息照常显示。",
+        ["Messages kept in the list"] = "列表中保留的消息数",
         ["Fight Wheel: Up"] = "战斗轮盘：上",
         ["Fight Wheel: Up Right"] = "战斗轮盘：右上",
         ["Fight Wheel: Right"] = "战斗轮盘：右",

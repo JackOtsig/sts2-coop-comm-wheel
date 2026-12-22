@@ -13,6 +13,7 @@ The game's Ping button only ever says "hurry up". This mod turns it into a wheel
 - Pings that fill in numbers, which you put on a slot in the settings: a damage check that asks everyone's game how much damage they can do this turn and gives the team total (against the enemy you pointed at, if you did), a danger check, your HP, block, energy, potions, gold and more.
 - When you put Vulnerable, Doom or one of the co-op debuffs (Knockdown, Flanking, Tag Team) on an enemy, the others are told so they can follow up. Weak, Poison and a few others can be turned on in the settings. At most two a turn (the co-op debuffs always go through), and each one can be turned off or reworded.
 - Hurry Up in a fight still sends the game's own ping, so players without the mod see it too.
+- You can also type a short message: press **T** or click **Chat**, type up to 100 letters, and press Enter. While the chat is open, the last 30 messages show above the line you type in, and the game's hotkeys are off so a letter can't end your turn.
 - The mod's own text is in English or Simplified Chinese, following the game's language setting (Traditional Chinese too).
 
 ## Settings
@@ -22,6 +23,7 @@ Everything is set in [SSMM (Slay the Spire Mod Menu)](https://steamcommunity.com
 - Each of the 16 slots: a plain message or one of the pings from a dropdown, its words (up to 60 letters, with blanks like {target} or {hp} that fill in), its icon, and whether you point at something first.
 - Each debuff's auto message: on or off, and what it says. Poison, Debilitate, Strength Loss and some rarer ones are there too, off unless you turn them on.
 - The key that opens the wheel, how long messages stay up, whether you see other players' auto messages, and a switch that brings back the game's own Ping button.
+- The chat: on or off, its key, whether you see what the others type, and how many messages the list keeps (10 to 50).
 
 ## Good to know
 
@@ -29,8 +31,10 @@ Everything is set in [SSMM (Slay the Spire Mod Menu)](https://steamcommunity.com
 - "Up to" for incoming damage counts every enemy attack as if it were aimed at you.
 - A player without the mod shows as "?" in a damage or danger check, and isn't counted in the team total.
 - Messages are rate-limited, and other players' messages always show as plain text.
+- The chat needs a keyboard; on a controller, use the wheel. You can't mute one player: "Show what the others type" hides everyone's typed lines.
+- This version writes only the length of a typed message to the game's log, never the words. A partner still on 0.1.0 logs them in full.
 
-**Co-op:** nobody has to have this mod to join, even if the host does. Messages go between players who have it, and the host has to be one of them. Nothing here changes the game, so it can't cause a desync.
+**Co-op:** nobody has to have this mod to join, even if the host does. Messages go between players who have it, and the host has to be one of them. Players still on 0.1.0 see what others type like any other message. Nothing here changes the game, so it can't cause a desync.
 
 ![](docs/image.png)
 
@@ -65,6 +69,8 @@ The code in this repo is under the [MIT license](LICENSE). This is an unofficial
 联机时 Ping 按钮会一直显示：战斗中在“结束回合”下方，其他时候在玩家列表下方。点击它或按住 **C** 打开轮盘（手柄：按住右摇杆并拨动）。战斗和旅途各有一个轮盘，只显示合适的那个。消息会以游戏自带的对话气泡出现在角色上方，或显示在玩家名字旁边。
 
 有些消息可以先指向目标：战斗中用游戏的瞄准箭头指向敌人，所有人都会看到你的标记；战斗外点击卡牌、遗物、奖励或地图节点。还可以在 SSMM 中把会自动填入数值的 Ping 放到轮盘上，例如询问全队本回合能打出多少伤害的“伤害统计”、“危险统计”、你的生命、格挡、能量、药水和金币等。你给敌人施加易伤、灾厄或击倒、夹击、多人组队时，会自动告知队友，每回合最多两条（击倒、夹击、多人组队不受此限）。虚弱、中毒等可以在设置中开启。
+
+也可以打字：按 **T** 或点击“聊天”按钮，输入最多 100 个字，按回车发送，按 Esc 关闭。聊天打开时会显示最近 30 条消息，游戏快捷键暂时失效，打字不会误按结束回合。聊天需要键盘，使用手柄时请用轮盘。不能单独屏蔽某个玩家，只能在设置中隐藏所有人打的字。用中文输入法打字还没有实际测试过。还在用 0.1.0 的玩家会把你打的字当作普通消息显示。只在游戏日志中记录所打消息的长度，不记录内容（还在用 0.1.0 的玩家会记录完整内容）。
 
 伤害和格挡数值按你当前的手牌和能量计算；抽牌、获得能量和随机效果不计入，这时会显示“约”。没有安装本模组的玩家在统计中显示为“?”，不计入全队总数。
 
