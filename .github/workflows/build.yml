@@ -1,0 +1,22 @@
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet build -c Release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Sts2CommWheel
+          path: |
+            bin/Release/net9.0/Sts2CommWheel.dll
+            Sts2CommWheel.json

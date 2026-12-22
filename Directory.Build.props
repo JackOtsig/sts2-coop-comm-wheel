@@ -1,0 +1,31 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);MSB3270</NoWarn>
+  </PropertyGroup>
+
+  <!-- Finds the game through Steam's registry entry. Override with -p:Sts2Path="<game folder>". -->
+  <PropertyGroup>
+    <Sts2Path Condition="'$(Sts2Path)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 2868840', 'InstallLocation', '', RegistryView.Registry64, RegistryView.Registry32))</Sts2Path>
+    <Sts2DataDir>$(Sts2Path)\data_sts2_windows_x86_64</Sts2DataDir>
+    <HasRealGameDll>false</HasRealGameDll>
+    <HasRealGameDll Condition="Exists('$(Sts2DataDir)\sts2.dll')">true</HasRealGameDll>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(HasRealGameDll)' == 'true'">
+    <Reference Include="sts2" HintPath="$(Sts2DataDir)\sts2.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(Sts2DataDir)\0Harmony.dll" Private="false" />
+    <Reference Include="GodotSharp" HintPath="$(Sts2DataDir)\GodotSharp.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- No game installed (GitHub's build server): public reference assemblies instead. -->
+  <ItemGroup Condition="'$(HasRealGameDll)' != 'true'">
+    <PackageReference Include="BSchneppe.Sts2.ReferenceAssemblies" Version="0.111.0-beta-41cef1ea" PrivateAssets="All" />
+  </ItemGroup>
+
+</Project>

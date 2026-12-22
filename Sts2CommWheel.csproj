@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Sts2CommWheel</AssemblyName>
+    <RootNamespace>Sts2CommWheel</RootNamespace>
+    <Version>0.1.0</Version>
+    <Sts2VerifiedAgainst>0.111.1</Sts2VerifiedAgainst>
+  </PropertyGroup>
+
+</Project>

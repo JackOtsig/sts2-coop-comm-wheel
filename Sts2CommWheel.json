@@ -1,0 +1,12 @@
+{
+  "id": "Sts2CommWheel",
+  "name": "Co-op Comm Wheel",
+  "author": "Jack",
+  "description": "Optional in co-op: only players who want it need it, plus the host. The ping button opens a wheel of messages you can edit, with pings that fill in numbers like how much damage everyone can do this turn. It can also tell the others when you put a debuff on an enemy.",
+  "version": "0.1.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": false,
+  "min_game_version": "0.111.1",
+  "dependencies": []
+}
